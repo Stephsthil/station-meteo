@@ -97,8 +97,16 @@ var statusEl = document.getElementById("status");
 
 function setStatus(t) { statusEl.textContent = t; }
 
+/* Parse une date ISO locale "2026-11-28T07:42" sans fuseau.
+   Safari iOS 12 traite ces chaînes comme de l'UTC : on construit
+   donc la date manuellement pour rester en heure locale. */
+function parseLocal(s) {
+  var a = s.split(/\D/);
+  return new Date(+a[0], a[1] - 1, +a[2], a[3] ? +a[3] : 0, a[4] ? +a[4] : 0);
+}
+
 function heure(iso) {
-  var d = new Date(iso);
+  var d = parseLocal(iso);
   return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
 }
 
@@ -214,11 +222,11 @@ function majMeteo() {
       var maintenant = new Date();
       var debut = 0;
       for (var j = 0; j < d.hourly.time.length; j++) {
-        if (new Date(d.hourly.time[j]) >= maintenant) { debut = j; break; }
+        if (parseLocal(d.hourly.time[j]) >= maintenant) { debut = j; break; }
       }
       var heures = "";
       for (var k = debut; k < Math.min(debut + 12, d.hourly.time.length); k++) {
-        var hd = new Date(d.hourly.time[k]);
+        var hd = parseLocal(d.hourly.time[k]);
         var prob = d.hourly.precipitation_probability[k];
         heures += '<div class="hour"><div class="h">'
           + ("0" + hd.getHours()).slice(-2) + "h"
@@ -231,7 +239,7 @@ function majMeteo() {
       var noms = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
       var html = "";
       for (var i = 0; i < day.time.length; i++) {
-        var dt = new Date(day.time[i]);
+        var dt = parseLocal(day.time[i]);
         html += '<div class="day"><div class="name">'
           + (i === 0 ? "Auj." : noms[dt.getDay()])
           + '</div><div class="icone" style="display:flex;justify-content:center;margin:6px 0;">'
