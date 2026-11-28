@@ -70,6 +70,7 @@
   <div class="card"><div class="label">Humidité</div><div class="value" id="hum">–</div></div>
   <div class="card"><div class="label">Lever</div><div class="value" id="sunrise">–</div></div>
   <div class="card"><div class="label">Coucher</div><div class="value" id="sunset">–</div></div>
+  <div class="card"><div class="label">Pente Ecole</div><div class="value" id="balise">–</div><div class="sub" id="balisesub">mesure réelle du plateau</div></div>
 </div>
 <div class="days" id="days"></div>
 
@@ -260,6 +261,43 @@ function majMeteo() {
 function getStatus() { return statusEl.textContent; }
 majMeteo();
 setInterval(majMeteo, 15 * 60 * 1000); /* rafraîchit toutes les 15 min */
+
+/* ---------- Balise FFVL St Hilaire du Touvet (open data, relevé réel) ----------
+   Fichier mis à jour toutes les 5 min par la FFVL, CORS ouvert. */
+var URL_BALISES = "https://www.data.gouv.fr/api/1/datasets/r/047b2ab9-627f-4e5f-9d68-5b948433c61d";
+var ID_BALISE_PLATEAU = 61;
+
+function majBalise() {
+  fetch(URL_BALISES)
+    .then(function (r) { return r.json(); })
+    .then(function (liste) {
+      var b = null;
+      for (var i = 0; i < liste.length; i++) {
+        if (liste[i].idbalise === ID_BALISE_PLATEAU) { b = liste[i]; break; }
+      }
+      if (!b) return;
+      var el = document.getElementById("balise");
+      var sub = document.getElementById("balisesub");
+      el.innerHTML = (b.vitesseVentMoy != null ? Math.round(b.vitesseVentMoy) : "–")
+        + ' km/h <span style="display:inline-block;transform:rotate('
+        + ((b.directVentMoy || 0) + 180) + 'deg);font-size:24px;vertical-align:middle;">&#8593;</span>';
+      var morceaux = [];
+      if (b.vitesseVentMax != null) morceaux.push("rafales " + Math.round(b.vitesseVentMax));
+      if (b.temperature != null) morceaux.push("temp. " + b.temperature + "°");
+      /* fraîcheur du relevé */
+      if (b.date) {
+        var d = new Date(b.date);
+        var min = Math.round((Date.now() - d.getTime()) / 60000);
+        if (min < 60) morceaux.push("il y a " + min + " min");
+        else if (min < 2880) morceaux.push("il y a " + Math.round(min / 60) + " h");
+        else morceaux.push("hors service");
+      }
+      sub.textContent = morceaux.join(" • ");
+    })
+    .catch(function () { /* balise indisponible : on garde l'affichage précédent */ });
+}
+majBalise();
+setInterval(majBalise, 5 * 60 * 1000); /* relevé rafraîchi toutes les 5 min */
 </script>
 </body>
 </html>
