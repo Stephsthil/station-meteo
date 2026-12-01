@@ -71,6 +71,7 @@
   <div class="card"><div class="label">Lever</div><div class="value" id="sunrise">–</div></div>
   <div class="card"><div class="label">Coucher</div><div class="value" id="sunset">–</div></div>
   <div class="card"><div class="label">Pente Ecole</div><div class="value" id="balise">–</div><div class="sub" id="balisesub">mesure réelle du plateau</div></div>
+  <div class="card" id="carteMaison" style="display:none;"><div class="label">Maison</div><div class="value" id="maison">–</div><div class="sub" id="maisonsub">int. / ext.</div></div>
 </div>
 <div class="days" id="days"></div>
 
@@ -89,6 +90,10 @@ var VILLE_PAR_DEFAUT = "Plateau des Petites Roches";
 var LAT = 45.322;
 var LON = 5.894;
 var ALTITUDE = 960; /* mètres : corrige la température pour l'altitude réelle */
+
+/* URL du worker Cloudflare Netatmo (laisser null tant qu'il n'est pas déployé).
+   Exemple : "https://station-meteo.steph.workers.dev/meteo-8f2a41b9" */
+var URL_MAISON = null;
 
 var ville = VILLE_PAR_DEFAUT;
 var m = location.search.match(/ville=([^&]+)/);
@@ -111,6 +116,14 @@ function heure(iso) {
   return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
 }
 
+/* Numéro de semaine ISO */
+function semaine(d) {
+  var t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  t.setDate(t.getDate() + 4 - (t.getDay() || 7)); /* jeudi de la semaine */
+  var annee = new Date(t.getFullYear(), 0, 1);
+  return Math.ceil(((t - annee) / 86400000 + 1) / 7);
+}
+
 function tick() {
   var d = new Date();
   document.getElementById("clock").textContent =
@@ -119,7 +132,8 @@ function tick() {
   var mois = ["janvier", "février", "mars", "avril", "mai", "juin",
               "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   document.getElementById("date").textContent =
-    jours[d.getDay()] + " " + d.getDate() + " " + mois[d.getMonth()];
+    jours[d.getDay()] + " " + d.getDate() + " " + mois[d.getMonth()]
+    + " • semaine " + semaine(d);
 }
 tick();
 setInterval(tick, 10000);
@@ -298,6 +312,29 @@ function majBalise() {
 }
 majBalise();
 setInterval(majBalise, 5 * 60 * 1000); /* relevé rafraîchi toutes les 5 min */
+
+/* ---------- Maison : station Netatmo via le worker Cloudflare ---------- */
+function majMaison() {
+  if (!URL_MAISON) return; /* pas de worker configuré : carte masquée */
+  fetch(URL_MAISON)
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d.interieur == null) return;
+      document.getElementById("carteMaison").style.display = "";
+      document.getElementById("maison").textContent = d.interieur + "°";
+      var morceaux = [];
+      if (d.exterieur != null) morceaux.push("ext. " + d.exterieur + "°");
+      if (d.humidite != null) morceaux.push(d.humidite + " %");
+      if (d.maj) {
+        var min = Math.round((Date.now() - d.maj * 1000) / 60000);
+        if (min < 60) morceaux.push("il y a " + min + " min");
+      }
+      document.getElementById("maisonsub").textContent = morceaux.join(" • ");
+    })
+    .catch(function () { /* worker indisponible : on garde l'affichage précédent */ });
+}
+majMaison();
+setInterval(majMaison, 5 * 60 * 1000);
 </script>
 </body>
 </html>
